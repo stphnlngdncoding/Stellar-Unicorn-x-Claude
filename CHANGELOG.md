@@ -5,6 +5,10 @@ shipped; `main` is always the latest release. The major number matches the
 launcher's `VERSION` in `board/main.py`, which the board also reports in its status.
 See "Versions and rolling back" in the README.
 
+## v6.3.7: boards wake at 7 am (2026-12-08)
+
+- **The night schedule now turns the boards back on at 7 am Pacific** instead of 5 am (still off at 8 pm). If nothing was saved at lights-out, the morning brings back whatever is already loaded before falling back to the power-on program.
+
 ## v6.3.6: lights out really goes dark (2026-11-23)
 
 - **Night schedule turns brightness to 0 as well as stopping.** The Stellar's older launcher (6.1.3) left the last picture lit when it stopped, so the board stayed on at night. At 5 am the brightness it had comes back with the program.

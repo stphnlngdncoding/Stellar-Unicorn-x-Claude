@@ -28,7 +28,7 @@ const MAX_QUEUE = 20;
 // The cron triggers in wrangler.toml fire at both UTC hours each could fall on
 // (daylight saving moves them); the handler only acts when the local hour matches.
 const NIGHT_OFF = 20;
-const NIGHT_ON = 5;
+const NIGHT_ON = 7;
 const NIGHT_TZ = "America/Los_Angeles";
 const POLL_SECONDS = 3;
 const MAX_HOLD_MS = 50000;   // long-poll: hold an idle board check-in this long
@@ -304,7 +304,7 @@ export class Board {
       queue.push({ id: crypto.randomUUID(), type: "stop", night: true });
       queue.push({ id: crypto.randomUUID(), type: "brightness", value: 0, night: true });
     } else {
-      const back = (await this.state.storage.get("night_back")) || s.default;
+      const back = (await this.state.storage.get("night_back")) || s.running || s.default;
       const bright = (await this.state.storage.get("night_bright")) || 1;
       await this.state.storage.delete("night_back");
       await this.state.storage.delete("night_bright");

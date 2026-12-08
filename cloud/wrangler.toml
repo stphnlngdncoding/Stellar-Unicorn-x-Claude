@@ -16,7 +16,7 @@ type = "Text"
 globs = ["**/*.html"]
 fallthrough = true
 
-# night schedule: lights out at 8 pm and back on at 5 am Pacific (see NIGHT_* in
+# night schedule: lights out at 8 pm and back on at 7 am Pacific (see NIGHT_* in
 # src/worker.js). Both UTC hours are listed because daylight saving moves them.
 [triggers]
-crons = ["0 3,4,12,13 * * *"]
+crons = ["0 3,4,14,15 * * *"]
