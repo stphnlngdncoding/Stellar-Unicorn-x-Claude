@@ -305,3 +305,7 @@ The same design works on the Galactic (53×11) and Cosmic (32×32) Unicorns. Swa
 - Two secrets protect the system: the **board token** (board ↔ Worker) and the **MCP secret** (Claude ↔ Worker). Rotate either one with `wrangler secret put`; for the board token, update `_cloud.json` on the board too.
 - Programs are arbitrary MicroPython running on your board. The worst a leaked connector URL allows is someone else controlling your lights, but don't leak it.
 - The board skips TLS certificate verification when it connects to the Worker, which keeps memory use low on the Pico. The board token still authenticates every request. For stricter setups, enable certificate verification in `cloud_post()`.
+
+## Night schedule
+
+From launcher 6.3.3 each board goes dark at `NIGHT_OFF` (8 pm) and lights up at `NIGHT_ON` (7 am), Pacific time, using its own clock, even with no internet. The program pauses underneath and carries on in the morning. The sleep button, or starting a program, lights it up at night. Status reports `night: [off, on]`.

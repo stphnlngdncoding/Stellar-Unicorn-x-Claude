@@ -5,6 +5,13 @@ shipped; `main` is always the latest release. The major number matches the
 launcher's `VERSION` in `board/main.py`, which the board also reports in its status.
 See "Versions and rolling back" in the README.
 
+## v6.3.8: the night schedule lives on the boards (2026-12-28)
+
+- **Launcher v6.3.3, for both boards.** Each board keeps its own night schedule: the display goes dark at 8 pm and lights up at 7 am Pacific, using its own clock, so it works even when the internet or the cloud is down. The program pauses underneath, so the morning carries on where it left off. Pressing the sleep button at night lights it up until the next change, and so does starting something from the Remote. Change the hours with `NIGHT_OFF` and `NIGHT_ON` near the top of `main.py` (`NIGHT_OFF = -1` turns it off).
+- **Boards come back online by themselves.** If Wi-Fi wasn't there when a board started up (a router restart, say), the launcher used to give up and play offline until it was unplugged; both boards went missing for days that way. It now keeps trying every minute.
+- **The Stellar moves to the shared launcher.** It was still on the older 6.1 line; `install_v633s.py` brings it to 6.3.3 in 11 checked pieces.
+- **Cloud:** the cloud's 8 pm / 7 am schedule now skips boards that keep their own, except to undo a lights-out it sent before they had it.
+
 ## v6.3.7: boards wake at 7 am (2026-12-08)
 
 - **The night schedule now turns the boards back on at 7 am Pacific** instead of 5 am (still off at 8 pm). If nothing was saved at lights-out, the morning brings back whatever is already loaded before falling back to the power-on program.

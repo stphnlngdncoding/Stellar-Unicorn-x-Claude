@@ -297,7 +297,17 @@ export class Board {
   async night(on) {
     let queue = ((await this.state.storage.get("queue")) || []).filter((c) => !c.night);
     const s = (await this.state.storage.get("status")) || {};
+    // launchers from 6.3.3 keep the night schedule themselves (even offline):
+    // leave them alone, apart from undoing a lights-out sent before they had it
+    const owed = (await this.state.storage.get("night_done")) ||
+      (await this.state.storage.get("night_bright")) !== undefined ||
+      (await this.state.storage.get("night_back")) !== undefined;
+    if (s.night && (!on || !owed)) {
+      await this.state.storage.put("queue", queue);
+      return { queued: queue.length, onboard: true };
+    }
     if (!on) {
+      await this.state.storage.put("night_done", true);
       if (s.running) await this.state.storage.put("night_back", s.running);
       if (s.brightness > 0) await this.state.storage.put("night_bright", s.brightness);
       // brightness 0 as well as stop: older launchers leave the last picture lit when stopped
@@ -308,6 +318,7 @@ export class Board {
       const bright = (await this.state.storage.get("night_bright")) || 1;
       await this.state.storage.delete("night_back");
       await this.state.storage.delete("night_bright");
+      await this.state.storage.delete("night_done");
       queue.push({ id: crypto.randomUUID(), type: "brightness", value: bright, night: true });
       if (back) queue.push({ id: crypto.randomUUID(), type: "run", name: back, night: true });
     }

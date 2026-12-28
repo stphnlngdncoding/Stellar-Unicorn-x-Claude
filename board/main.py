@@ -39,13 +39,16 @@
 
 import os, sys, time, gc, json, math, machine, micropython
 
-VERSION = "6.3.2"
+VERSION = "6.3.3"
 MEM_RESET_S = 20                # still out of memory this long -> clean restart
 BIG_BODY = 6000                 # a cloud message bigger than this: set the program aside to receive it
 LOW_FLASH_KB = 200              # blink a warning border when free storage drops below this
 RESUME_FILE = "_resume"          # program to resume after a self-heal restart
 SELF_RESET = "_self_reset"       # set just before a deliberate self-heal restart
 CLOUD_SILENT_S = 300             # no cloud contact this long (Wi-Fi up) -> restart
+NIGHT_OFF = 20                   # lights out at this hour (local time); -1 = never
+NIGHT_ON = 7                     # ... and back on at this hour
+WIFI_RETRY_S = 60                # Wi-Fi not there at start-up: try again this often
 HOLD_SECONDS = 50                # ask the cloud to keep each check-in open this long
 CLOUD_FILE = "_cloud.json"       # {"url": "https://...", "token": "..."}
 PORT = 80
@@ -209,6 +212,8 @@ def launcher():
         "colour": (255, 160, 0),
         "ip": None,
         "asleep": False,
+        "night": None,        # True between NIGHT_OFF and NIGHT_ON (None until the clock is set)
+        "night_check": 0,     # ticks_ms of the last check
         "hold": False,        # pause frames so the cloud connection can get memory
         "loading": 0,         # ticks_ms deadline: show the loader until the cloud connection is made
         "low_flash": False,   # storage is nearly full
@@ -491,12 +496,40 @@ def launcher():
 
     # ---------- display loop ----------
 
+    def night_hours(h):
+        if NIGHT_OFF < 0 or NIGHT_OFF == NIGHT_ON:
+            return False
+        if NIGHT_OFF < NIGHT_ON:
+            return NIGHT_OFF <= h < NIGHT_ON
+        return h >= NIGHT_OFF or h < NIGHT_ON
+
+    def check_night():
+        # The board's own schedule: go dark at NIGHT_OFF, light up at NIGHT_ON.
+        # The program keeps running underneath, so the morning picks up where
+        # it left off. The sleep button still wakes it for a while at night.
+        if time.ticks_diff(time.ticks_ms(), st["night_check"]) < 20000 and st["night"] is not None:
+            return
+        st["night_check"] = time.ticks_ms()
+        if time.localtime()[0] < 2025:       # clock not set yet (no Wi-Fi since power-on)
+            return
+        now = night_hours(local_time()[3])
+        if now != st["night"]:
+            if now:
+                st["asleep"] = True
+                clear_display()
+                print("Night: display off")
+            elif st["night"] is not None:
+                st["asleep"] = False
+                print("Morning: display on")
+            st["night"] = now
+
     async def render():
         sleep_was = False
         x = W
         while True:
             if _wd:
                 _wd.tick()
+            check_night()
             pressed = su.is_pressed(Unicorn.SWITCH_SLEEP)
             if pressed and not sleep_was:
                 st["asleep"] = not st["asleep"]
@@ -578,6 +611,7 @@ def launcher():
             "ip": st["ip"],
             "running": st["name"] or st.get("sent_park"),   # paused only while a big file goes out
             "asleep": st["asleep"],
+            "night": [NIGHT_OFF, NIGHT_ON],
             "default": read(DEFAULT_FILE) or None,
             "programs": programs(),
             "error": read(ERROR_FILE) or None,
@@ -597,6 +631,8 @@ def launcher():
 
     def run_named(name, reset_delay=0.5):
         """Start a program now. Returns (status, message)."""
+        if st["night"]:
+            st["asleep"] = False          # asked for something at night: show it
         k = kind(name)
         if k == "playlist":
             err = start_playlist(name)
@@ -1044,6 +1080,10 @@ def launcher():
             pass
         wlan = network.WLAN(network.STA_IF)
         wlan.active(True)
+        try:
+            wlan.disconnect()
+        except Exception:
+            pass
         wlan.connect(WIFI_SSID, WIFI_PASSWORD)
         for _ in range(40):
             if wlan.isconnected():
@@ -1063,6 +1103,19 @@ def launcher():
         asyncio.create_task(self_heal())
         return True
 
+    async def retry_wifi():
+        # Wi-Fi wasn't there at start-up (a router restart, say): keep trying, so
+        # the board comes back online by itself instead of waiting to be unplugged
+        while True:
+            await asyncio.sleep(WIFI_RETRY_S)
+            gc.collect()
+            print("Trying Wi-Fi again")
+            try:
+                if await connect():
+                    return
+            except Exception as e:
+                print("Wi-Fi retry failed:", repr(e))
+
     async def main_async():
         if _wd:
             _wd.strict(True)
@@ -1072,6 +1125,8 @@ def launcher():
         asyncio.create_task(render())
         asyncio.create_task(scheduler())
         online = await connect()
+        if not online:
+            asyncio.create_task(retry_wifi())
         if online:
             # show the IP address once before the default program starts
             await asyncio.sleep((W + g.measure_text(st["ip"], 1)) * 0.07)
